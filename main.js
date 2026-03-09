@@ -16,8 +16,6 @@ const alp = new AudioWorkletNode(
 
 
 
-
-
 randomNoiseNode.connect(alp).connect(gain).connect(audioContext.destination);
 
 document.querySelector("button").onclick = () => audioContext.resume()
