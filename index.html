@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Audio Worklets</title>
+    <script src="main.js" type="module"></script>
+</head>
+<body>
+    <h1>Audio Worklets</h1>
+    <button>Start Audio</button>
+
+    <p>
+        Audio Worklets are a browser API that lets you run custom DSP code on the audio thread,
+        with guaranteed low-latency, sample-accurate processing. They replaced the deprecated
+        <code>ScriptProcessorNode</code>, which ran on the main thread and caused glitches under load.
+    </p>
+
+    <h2>Architecture</h2>
+    <p>
+        Your DSP code lives in an <strong>AudioWorkletProcessor</strong> subclass, registered in a
+        separate module file loaded via <code>audioContext.audioWorklet.addModule()</code>.
+        The browser runs this module on a dedicated audio rendering thread. You interact with it
+        from the main thread through an <strong>AudioWorkletNode</strong>, which slots into the
+        Web Audio graph like any other node.
+    </p>
+
+    <h2>The <code>process()</code> Method</h2>
+    <p>
+        The browser calls <code>process(inputs, outputs, parameters)</code> every 128 samples (one
+        render quantum). <code>inputs</code> and <code>outputs</code> are arrays of channels, each
+        channel being a <code>Float32Array</code> of 128 samples. You read from inputs, write to
+        outputs, and return <code>true</code> to keep the processor alive.
+    </p>
+
+    <h2>Parameters</h2>
+    <p>
+        Declare automatable parameters via the static <code>parameterDescriptors</code> getter.
+        Each parameter can be <strong>a-rate</strong> (one value per sample, 128-element array) or
+        <strong>k-rate</strong> (one value per block, 1-element array). Use k-rate for slowly-changing
+        values like filter cutoff; a-rate for per-sample modulation like an LFO driving gain.
+    </p>
+
+    <h2>Main Thread Communication</h2>
+    <p>
+        The processor and node communicate via <code>port.postMessage()</code> on both sides —
+        a <code>MessageChannel</code> bridging the two threads. Use this for non-audio data:
+        metering, parameter updates that aren't covered by the built-in params, or sending
+        wavetables and lookup tables to the processor on startup.
+    </p>
+
+    <h2>Constraints</h2>
+    <ul>
+        <li>No DOM access, no <code>fetch</code>, no shared mutable state with the main thread.</li>
+        <li>Allocating memory inside <code>process()</code> risks GC pauses — pre-allocate in the constructor.</li>
+        <li>The module file must be served over HTTPS (or localhost).</li>
+        <li><code>SharedArrayBuffer</code> can be used for lock-free ring buffers if you need high-throughput data sharing with the main thread.</li>
+    </ul>
+
+</body>
+</html>
